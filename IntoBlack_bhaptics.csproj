@@ -44,4 +44,30 @@
     </Reference>
   </ItemGroup>
 
+  <PropertyGroup>
+    <GameModsDir>G:\SteamLibrary\steamapps\common\Into Black\Mods</GameModsDir>
+    <ZipStagingDir>$(BaseIntermediateOutputPath)zip\</ZipStagingDir>
+    <ReleaseZip>$(MSBuildProjectDirectory)\Releases\$(MSBuildProjectName).zip</ReleaseZip>
+  </PropertyGroup>
+
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <!-- 1. Put the native bhaptics library next to the mod DLL -->
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\bhaptics_library.dll" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+
+    <!-- Collected after the copy above, so all three DLLs are included -->
+    <ItemGroup>
+      <ModDlls Include="$(TargetDir)*.dll" />
+    </ItemGroup>
+
+    <!-- 2. Deploy to the game -->
+    <Copy SourceFiles="@(ModDlls)" DestinationFolder="$(GameModsDir)" />
+
+    <!-- 3. Build the release ZIP (DLLs only, flat) -->
+    <RemoveDir Directories="$(ZipStagingDir)" />
+    <Copy SourceFiles="@(ModDlls)" DestinationFolder="$(ZipStagingDir)" />
+    <MakeDir Directories="$(MSBuildProjectDirectory)\Releases" />
+    <ZipDirectory SourceDirectory="$(ZipStagingDir)" DestinationFile="$(ReleaseZip)" Overwrite="true" />
+    <Message Importance="high" Text="Release ZIP: $(ReleaseZip)" />
+  </Target>
+
 </Project>
