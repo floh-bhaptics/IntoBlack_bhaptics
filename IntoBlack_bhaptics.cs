@@ -110,8 +110,9 @@ namespace IntoBlack_bhaptics
             {
                 if (now - _laserSeen[i] > 0.1f) continue;
                 string side = Side(i == 1);
-                if (_laserHitting[i]) { if (Cooldown("laser" + i, 0.15f)) Suit.PlaybackHaptics("MiningLaserHit" + side); }
-                else if (Cooldown("laser" + i, 0.25f)) Suit.PlaybackHaptics("MiningLaser" + side, 0.5f);
+                // Patterns are 200 ms long and retriggered every 200 ms, so they chain into a continuous buzz
+                if (Cooldown("laser" + i, 0.2f))
+                    Suit.PlaybackHaptics((_laserHitting[i] ? "MiningLaserHit" : "MiningLaser") + side, _laserHitting[i] ? 1f : 0.5f);
             }
 
             // Movement: LocomAudio.GetJumpSound/GetLandSound never fired, so we poll the local Locom instead
@@ -287,7 +288,7 @@ namespace IntoBlack_bhaptics
                 var hand = HandOf(__instance.wepLink);
                 if (!IsLocal(hand) || !Cooldown("pickaxe", 0.25f)) return;
                 float v = collision == null ? 10f : collision.relativeVelocity.magnitude;
-                Suit.SwordRecoil(!hand!.isLeft, Mathf.Clamp(v / 30f, 0.4f, 1f));
+                Suit.MeleeHit(!hand!.isLeft, Mathf.Clamp(v / 30f, 0.4f, 1f));
             }
         }
 

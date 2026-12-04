@@ -59,26 +59,11 @@ namespace MyBhapticsTactsuit
             BhapticsSDK2.Play(key.ToLower(), 1f, 1f, xzAngle, yShift);
         }
 
-        public void GunRecoil(bool isRightHand, float intensity = 1.0f, bool twoHanded = false )
+        // One portal event per side ("recoil_l" / "recoil_r") that drives all devices
+        public void GunRecoil(bool isRightHand, float intensity = 1.0f, bool twoHanded = false)
         {
-            float duration = 1.0f;
-            string postfix = "_L";
-            string otherPostfix = "_R";
-            if (isRightHand) { postfix = "_R"; otherPostfix = "_L"; }
-            string keyArm = "RecoilArms" + postfix;
-            string keyVest = "RecoilVest" + postfix;
-            string keyHands = "RecoilHands" + postfix;
-            string keyArmOther = "RecoilArms" + otherPostfix;
-            string keyHandsOther = "RecoilHands" + otherPostfix;
-            BhapticsSDK2.Play(keyHands.ToLower(), intensity, duration, 0f, 0f);
-            BhapticsSDK2.Play(keyArm.ToLower(), intensity, duration, 0f, 0f);
-            BhapticsSDK2.Play(keyVest.ToLower(), intensity, duration, 0f, 0f);
-
-            if (twoHanded)
-            {
-                BhapticsSDK2.Play(keyHandsOther.ToLower(), intensity, duration, 0f, 0f);
-                BhapticsSDK2.Play(keyArmOther.ToLower(), intensity, duration, 0f, 0f);
-            }
+            PlaybackHaptics(isRightHand ? "Recoil_R" : "Recoil_L", intensity);
+            if (twoHanded) PlaybackHaptics(isRightHand ? "Recoil_L" : "Recoil_R", intensity);
         }
 
         public void CastSpell(bool isRightHand, float intensity = 1.0f)
@@ -108,18 +93,10 @@ namespace MyBhapticsTactsuit
         }
 
 
-        public void SwordRecoil(bool isRightHand, float intensity = 1.0f)
+        // One portal event per side ("melee_l" / "melee_r") that drives all devices
+        public void MeleeHit(bool isRightHand, float intensity = 1.0f)
         {
-            float duration = 1.0f;
-            string postfix = "_L";
-            if (isRightHand) { postfix = "_R"; }
-            string keyArm = "SwordArms" + postfix;
-            string keyVest = "SwordVest" + postfix;
-            string keyHands = "RecoilHands" + postfix;
-
-            BhapticsSDK2.Play(keyHands.ToLower(), intensity, duration, 0f, 0f);
-            BhapticsSDK2.Play(keyArm.ToLower(), intensity, duration, 0f, 0f);
-            BhapticsSDK2.Play(keyVest.ToLower(), intensity, duration, 0f, 0f);
+            PlaybackHaptics(isRightHand ? "Melee_R" : "Melee_L", intensity);
         }
 
         public void HeadShot(float hitAngle)
