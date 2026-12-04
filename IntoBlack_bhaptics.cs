@@ -12,7 +12,7 @@ using MyBhapticsTactsuit;
 using UnityEngine;
 using AnomalyPortal = Il2CppGameplay.Anomaly.AnomalyPortal.AnomalyPortal;
 
-[assembly: MelonInfo(typeof(IntoBlack_bhaptics.IntoBlack_bhaptics), "IntoBlack_bhaptics", "1.0.0", "Florian Fahrenberger")]
+[assembly: MelonInfo(typeof(IntoBlack_bhaptics.IntoBlack_bhaptics), "IntoBlack_bhaptics", "1.0.1", "Florian Fahrenberger")]
 [assembly: MelonGame("The Binary Mill", "Into Black")]
 // Patching during the boot scenes (XRInit, FMODLoad) crashes the game, so we call PatchAll ourselves later.
 [assembly: HarmonyDontPatchAll]
