@@ -268,11 +268,21 @@ namespace IntoBlack_bhaptics
         [HarmonyPatch(typeof(MiningLaserView), nameof(MiningLaserView.SetLaser))]
         class MiningLaserBeam
         {
+            // SetLaser runs every frame while the laser is equipped (aiming raycast), so check the networked Firing flag
+            static readonly bool[] _wasFiring = new bool[2];
             static void Postfix(MiningLaserView __instance, bool didHit)
             {
                 var hand = HandOf(__instance.wepLink);
                 if (!IsLocal(hand)) return;
                 int i = hand!.isLeft ? 1 : 0;
+                var state = __instance.state;
+                bool firing = state != null ? (bool)state.Firing : __instance.laserSoundPlaying;
+                if (firing != _wasFiring[i])
+                {
+                    _wasFiring[i] = firing;
+                    MelonLogger.Msg($"[laser] firing={firing} (state={(state != null ? ((bool)state.Firing).ToString() : "n/a")}, sound={__instance.laserSoundPlaying})");
+                }
+                if (!firing) return;
                 _laserSeen[i] = Time.realtimeSinceStartup;
                 _laserHitting[i] = didHit;
             }
