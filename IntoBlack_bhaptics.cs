@@ -144,6 +144,21 @@ namespace IntoBlack_bhaptics
             if (locom.Jetting && Cooldown("jet", 0.2f)) Suit.PlaybackHaptics("Jetpack");
         }
 
+        // Mid-air dash (thumbstick click while airborne) uses energy; fired ~8x in the test run.
+        // If a jetpack upgrade also drains energy through this, it is already covered by the cooldown + Jetting check.
+        [HarmonyPatch(typeof(Locom), nameof(Locom.UseEnergy))]
+        class Dash
+        {
+            static void Postfix(Locom __instance)
+            {
+                var health = PlayerHealth._local;
+                var player = health == null ? null : health.player;
+                var local = player == null ? null : player.locom;
+                if (local == null || local.Pointer != __instance.Pointer || __instance.Jetting) return;
+                if (Cooldown("dash", 0.3f)) Suit.PlaybackHaptics("Dash");
+            }
+        }
+
         // ------------------------------------------------------------------
         // Weapons
         // ------------------------------------------------------------------
@@ -314,6 +329,10 @@ namespace IntoBlack_bhaptics
         // Beam down at mission start and beam back to the ship at extraction
         [HarmonyPatch(typeof(TeleportEffect), nameof(TeleportEffect.Play))]
         class Teleport { static void Postfix() => Suit.PlaybackHaptics("Teleport"); }
+
+        // Walking through a portal inside the anomaly realm (fired 6x in the test run)
+        [HarmonyPatch(typeof(AnomalyPortal), nameof(AnomalyPortal.OnEnter))]
+        class PortalEnter { static void Postfix() { if (Cooldown("portalEnter", 1f)) Suit.PlaybackHaptics("AnomalyPortal"); } }
 
         // Jumping into an anomaly (fires twice)
         [HarmonyPatch(typeof(AnomalyPortal), nameof(AnomalyPortal.StartPortalTravelLoop))]
