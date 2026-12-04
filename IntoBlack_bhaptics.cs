@@ -74,6 +74,15 @@ namespace IntoBlack_bhaptics
             return true;
         }
 
+        // For events that carry no player info (chests, orbs, teleports, portals): in co-op, only count
+        // them when they happen right next to the local player's head.
+        static bool NearLocalPlayer(Component? c, float maxDistance)
+        {
+            var head = GameCam.tf;
+            if (c == null || head == null) return false;
+            return Vector3.Distance(c.transform.position, head.position) <= maxDistance;
+        }
+
         static string Side(bool isLeft) => isLeft ? "_L" : "_R";
 
         // 0 = front, clockwise, as PlayBackHit expects
@@ -180,10 +189,15 @@ namespace IntoBlack_bhaptics
         {
             static void Postfix(HandRecoil __instance, float force)
             {
+                // WepHandBhv.left/right are the local player's hands; recoil on any other hand is ignored
                 var left = WepHandBhv.left;
+                var right = WepHandBhv.right;
                 var leftRecoil = left == null ? null : left.recoil;
+                var rightRecoil = right == null ? null : right.recoil;
                 bool isLeft = leftRecoil != null && leftRecoil.Pointer == __instance.Pointer;
-                Suit.GunRecoil(!isLeft, Mathf.Clamp(0.5f + force / 10f, 0.5f, 1f));
+                bool isRight = rightRecoil != null && rightRecoil.Pointer == __instance.Pointer;
+                if (!isLeft && !isRight) return;
+                Suit.GunRecoil(isRight, Mathf.Clamp(0.5f + force / 10f, 0.5f, 1f));
             }
         }
 
@@ -320,17 +334,21 @@ namespace IntoBlack_bhaptics
         [HarmonyPatch(typeof(MatterStorage), nameof(MatterStorage.TryCollect))]
         class Collect
         {
-            static void Postfix(bool __result)
+            static void Postfix(bool __result, int collectingPlayerId)
             {
-                if (__result && Cooldown("collect", 0.15f)) Suit.PlaybackHaptics("Collect");
+                if (!__result) return;
+                var health = PlayerHealth._local;
+                var player = health == null ? null : health.player;
+                if (player == null || player.GetId() != collectingPlayerId) return;  // someone else collected it
+                if (Cooldown("collect", 0.15f)) Suit.PlaybackHaptics("Collect");
             }
         }
 
         [HarmonyPatch(typeof(ItemOrb), nameof(ItemOrb.Collect))]
-        class OrbCollect { static void Postfix() => Suit.PlaybackHaptics("CollectOrb"); }
+        class OrbCollect { static void Postfix(ItemOrb __instance) { if (NearLocalPlayer(__instance, 3f)) Suit.PlaybackHaptics("CollectOrb"); } }
 
         [HarmonyPatch(typeof(Chest), nameof(Chest.Open))]
-        class ChestOpen { static void Postfix() => Suit.PlaybackHaptics("ChestOpen"); }
+        class ChestOpen { static void Postfix(Chest __instance) { if (NearLocalPlayer(__instance, 4f)) Suit.PlaybackHaptics("ChestOpen"); } }
 
         // Unloading the suit's matter on the ship after extraction
         [HarmonyPatch(typeof(MatterStorage), nameof(MatterStorage.Deposit))]
@@ -350,11 +368,11 @@ namespace IntoBlack_bhaptics
         // ------------------------------------------------------------------
         // Beam down at mission start and beam back to the ship at extraction
         [HarmonyPatch(typeof(TeleportEffect), nameof(TeleportEffect.Play))]
-        class Teleport { static void Postfix() => Suit.PlaybackHaptics("Teleport"); }
+        class Teleport { static void Postfix(TeleportEffect __instance) { if (NearLocalPlayer(__instance, 5f)) Suit.PlaybackHaptics("Teleport"); } }
 
         // Walking through a portal inside the anomaly realm (fired 6x in the test run)
         [HarmonyPatch(typeof(AnomalyPortal), nameof(AnomalyPortal.OnEnter))]
-        class PortalEnter { static void Postfix() { if (Cooldown("portalEnter", 1f)) Suit.PlaybackHaptics("AnomalyPortal"); } }
+        class PortalEnter { static void Postfix(AnomalyPortal __instance) { if (NearLocalPlayer(__instance, 5f) && Cooldown("portalEnter", 1f)) Suit.PlaybackHaptics("AnomalyPortal"); } }
 
         // Jumping into an anomaly (fires twice)
         [HarmonyPatch(typeof(AnomalyPortal), nameof(AnomalyPortal.StartPortalTravelLoop))]
