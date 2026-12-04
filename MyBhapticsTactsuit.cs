@@ -46,8 +46,25 @@ namespace MyBhapticsTactsuit
         }
 
 
+        // Logs every event that is played. Repeats of the same event within 1 s (mining laser,
+        // jetpack, ...) are not logged again, so loops show up once per second at most.
+        public static bool LogEvents = false;
+        private static readonly Dictionary<string, DateTime> _lastLogged = new Dictionary<string, DateTime>();
+        private void LogEvent(string key, string details)
+        {
+            if (!LogEvents) return;
+            var now = DateTime.Now;
+            lock (_lastLogged)
+            {
+                if (_lastLogged.TryGetValue(key, out var last) && (now - last).TotalSeconds < 1.0) return;
+                _lastLogged[key] = now;
+            }
+            LOG($"[bhaptics] {key}{details}");
+        }
+
         public void PlaybackHaptics(String key, float intensity = 1.0f, float duration = 1.0f)
         {
+            LogEvent(key.ToLower(), $" intensity={intensity:0.00}");
             BhapticsSDK2.Play(key.ToLower(), intensity, duration, 0f, 0f);
         }
 
@@ -56,6 +73,7 @@ namespace MyBhapticsTactsuit
             // two parameters can be given to the pattern to move it on the vest:
             // 1. An angle in degrees [0, 360] to turn the pattern to the left
             // 2. A shift [-0.5, 0.5] in y-direction (up and down) to move it up or down
+            LogEvent(key.ToLower(), $" angle={xzAngle:0} shift={yShift:0.00}");
             BhapticsSDK2.Play(key.ToLower(), 1f, 1f, xzAngle, yShift);
         }
 
@@ -120,13 +138,18 @@ namespace MyBhapticsTactsuit
             PlaybackHaptics(key);
         }
 
+        private bool _heartBeatOn;
         public void StartHeartBeat()
         {
+            if (!_heartBeatOn && LogEvents) LOG("[bhaptics] heartbeat loop started");
+            _heartBeatOn = true;
             HeartBeat_mrse.Set();
         }
 
         public void StopHeartBeat()
         {
+            if (_heartBeatOn && LogEvents) LOG("[bhaptics] heartbeat loop stopped");
+            _heartBeatOn = false;
             HeartBeat_mrse.Reset();
         }
 

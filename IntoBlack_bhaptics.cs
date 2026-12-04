@@ -98,7 +98,8 @@ namespace IntoBlack_bhaptics
         static readonly float[] _laserSeen = new float[2];     // [0] = right, [1] = left
         static readonly bool[] _laserHitting = new bool[2];
         static bool _wasGrounded = true;
-        static float _airborneSince, _groundedSince;
+        static float _airborneSince;
+        static float _lastVelY;
         static int _lastDoubleJumps;
 
         internal static void Update()
@@ -115,34 +116,46 @@ namespace IntoBlack_bhaptics
                     Suit.PlaybackHaptics((_laserHitting[i] ? "MiningLaserHit" : "MiningLaser") + side, _laserHitting[i] ? 1f : 0.5f);
             }
 
-            // Movement: LocomAudio.GetJumpSound/GetLandSound never fired, so we poll the local Locom instead
-            var health = PlayerHealth._local;
-            var player = health == null ? null : health.player;
-            var locom = player == null ? null : player.locom;
+            var locom = LocalLocom();
             if (locom == null) return;
 
+            // Jump: patching Locom.CheckForJump (ref Vector3 vel) broke player movement, so instead we watch
+            // the player's velocity: a jump adds a large upward impulse within a single frame, a bump in
+            // the floor doesn't. If the double jump counter changed in the same frame, it was a double jump.
+            float velY = locom.Vel.y;
+            int doubleJumps = locom.doubleJumps;
+            float dVy = velY - _lastVelY;
+            // Landing also produces a big upward change (falling speed -> 0), so the result must be clearly upward.
+            if (dVy > 2.5f && velY > 2f && Cooldown("jump", 0.2f))
+            {
+                MelonLogger.Msg($"[jump] dVy={dVy:0.00} velY={velY:0.00} grounded={_wasGrounded} doubleJumps {_lastDoubleJumps}->{doubleJumps}");
+                Suit.PlaybackHaptics(doubleJumps != _lastDoubleJumps ? "DoubleJump" : "Jump");
+            }
+            _lastVelY = velY;
+            _lastDoubleJumps = doubleJumps;
+
+            // Landing: there is no landing method for the player (LocomAudio.GetLandSound never fired),
+            // so we watch the grounded state. Short air times (bumps in the floor) are ignored.
             bool grounded = locom.Grounded;
             if (grounded != _wasGrounded)
             {
-                if (!grounded)
-                {
-                    _airborneSince = now;
-                    if (now - _groundedSince > 0.2f) Suit.PlaybackHaptics("Jump");
-                }
+                if (!grounded) _airborneSince = now;
                 else
                 {
-                    _groundedSince = now;
                     float airTime = now - _airborneSince;
                     if (airTime > 0.4f) Suit.PlaybackHaptics("Landing", Mathf.Clamp(airTime / 1.5f, 0.4f, 1f));
                 }
                 _wasGrounded = grounded;
             }
 
-            int doubleJumps = locom.doubleJumps;
-            if (doubleJumps > _lastDoubleJumps && !grounded) Suit.PlaybackHaptics("DoubleJump");
-            _lastDoubleJumps = doubleJumps;
-
             if (locom.Jetting && Cooldown("jet", 0.2f)) Suit.PlaybackHaptics("Jetpack");
+        }
+
+        static Locom? LocalLocom()
+        {
+            var health = PlayerHealth._local;
+            var player = health == null ? null : health.player;
+            return player == null ? null : player.locom;
         }
 
         // Mid-air dash (thumbstick click while airborne) uses energy; fired ~8x in the test run.
@@ -152,9 +165,7 @@ namespace IntoBlack_bhaptics
         {
             static void Postfix(Locom __instance)
             {
-                var health = PlayerHealth._local;
-                var player = health == null ? null : health.player;
-                var local = player == null ? null : player.locom;
+                var local = LocalLocom();
                 if (local == null || local.Pointer != __instance.Pointer || __instance.Jetting) return;
                 if (Cooldown("dash", 0.3f)) Suit.PlaybackHaptics("Dash");
             }
